@@ -1,6 +1,7 @@
 /**
  * Decorative Christmas set for the opening scene, drawn in SVG (no image files):
- * satin waves with gold edges, a ribbon bow, swinging ornaments and the Santa hat.
+ * satin waves with gold edges, warm bokeh lights, a ribbon bow, hanging ornaments,
+ * the Santa hat and the two Christmas trees that sway in the corners.
  * Everything here is aria-hidden and purely visual.
  */
 
@@ -64,18 +65,146 @@ function Ornament({ className, color }: { className: string; color: "red" | "gol
   );
 }
 
-function Sprig({ className }: { className: string }) {
-  const needles = Array.from({ length: 16 }, (_, index) => {
-    const t = index / 15;
-    const x = 20 + t * 160;
-    const y = 120 - t * 70;
-    const side = index % 2 ? 1 : -1;
-    return <line key={index} x1={x} y1={y} x2={x + 16} y2={y + side * 22} stroke="#1f3b2e" strokeWidth="2.4" strokeLinecap="round" />;
-  });
+/* ---------- Árvore de Natal ---------- */
+
+type Ball = [x: number, y: number, r: number, tone: "wine" | "gold"];
+type Tier = { d: string; garland: string; balls: Ball[]; lights: [number, number][]; snow: string };
+
+// Four layered tiers, drawn from the base up so each one overlaps the one below it.
+const TIERS: Tier[] = [
+  {
+    d: "M100 150 C 80 184, 50 222, 12 248 Q 32 259, 52 251 Q 76 262, 100 254 Q 124 262, 148 251 Q 168 259, 188 248 C 150 222, 120 184, 100 150 Z",
+    garland: "M26 236 Q 100 206, 174 230",
+    balls: [[40, 240, 6, "wine"], [78, 226, 5, "gold"], [124, 232, 6, "wine"], [160, 241, 5.5, "gold"]],
+    lights: [[34, 232], [58, 223], [94, 216], [140, 222], [166, 228]],
+    snow: "M101 154 C 112 174, 130 198, 152 220",
+  },
+  {
+    d: "M100 108 C 84 136, 60 168, 30 194 Q 46 204, 62 197 Q 80 206, 100 199 Q 120 206, 138 197 Q 154 204, 170 194 C 140 168, 116 136, 100 108 Z",
+    garland: "M40 182 Q 100 158, 160 178",
+    balls: [[54, 187, 5, "gold"], [100, 172, 5.5, "wine"], [146, 185, 5, "wine"]],
+    lights: [[46, 178], [74, 167], [124, 166], [152, 174]],
+    snow: "M101 112 C 110 128, 124 148, 140 166",
+  },
+  {
+    d: "M100 66 C 88 88, 70 116, 48 140 Q 60 149, 72 143 Q 86 151, 100 145 Q 114 151, 128 143 Q 140 149, 152 140 C 130 116, 112 88, 100 66 Z",
+    garland: "M58 130 Q 100 112, 142 126",
+    balls: [[72, 133, 4.6, "wine"], [124, 121, 4.2, "gold"]],
+    lights: [[64, 126], [90, 117], [112, 116], [136, 122]],
+    snow: "M101 70 C 108 84, 118 100, 130 114",
+  },
+  {
+    d: "M100 34 C 92 52, 80 72, 66 92 Q 74 98, 82 94 Q 91 100, 100 95 Q 109 100, 118 94 Q 126 98, 134 92 C 120 72, 108 52, 100 34 Z",
+    garland: "M76 86 Q 100 76, 124 84",
+    balls: [[93, 72, 3.6, "gold"], [113, 87, 3.4, "wine"]],
+    lights: [[82, 82], [102, 79], [120, 82]],
+    snow: "M101 38 C 106 50, 113 62, 121 74",
+  },
+];
+
+const STAR = "100,11 103.23,19.55 112.36,19.98 105.23,25.7 107.64,34.52 100,29.5 92.36,34.52 94.77,25.7 87.64,19.98 96.77,19.55";
+
+/**
+ * Christmas tree in the brand palette (deep green, champagne gold and wine), lit from the
+ * side that faces the centre of the page. The foliage sways and bends from the trunk while
+ * the gold-rimmed pot stays still; the lights twinkle and the star glows.
+ */
+export function ChristmasTree({ side }: { side: "left" | "right" }) {
+  const id = "tn-tree-" + side;
+  const url = (name: string) => "url(#" + id + "-" + name + ")";
+  let light = 0;
+
+  const tier = (index: number) => {
+    const { d, garland, balls, lights, snow } = TIERS[index];
+    return (
+      <g key={index}>
+        {index > 0 && <path d={d} transform="translate(0 7)" fill="#04100a" fillOpacity=".55" />}
+        <path d={d} fill={url("leaf")} />
+        <path d={d} fill={url("shade")} />
+        <path d={snow} fill="none" stroke="#fffaf0" strokeOpacity=".88" strokeWidth="3.4" strokeLinecap="round" />
+        <path d={garland} fill="none" stroke="#e6cf9f" strokeOpacity=".35" strokeWidth=".8" />
+        <path d={garland} fill="none" stroke={url("rim")} strokeWidth="2.6" strokeLinecap="round" strokeDasharray="0.1 5.2" />
+        {balls.map(([x, y, r, tone]) => (
+          <g key={x + "-" + y}>
+            <circle cx={x} cy={y} r={r} fill={url(tone)} />
+            <circle cx={x - r * 0.35} cy={y - r * 0.4} r={r * 0.32} fill="#fff" fillOpacity=".55" />
+          </g>
+        ))}
+        {lights.map(([x, y]) => {
+          light += 1;
+          return (
+            <g key={"l" + x + "-" + y} className="tn-tree-light" style={{ animationDelay: ((light * 0.43) % 2.4) * -1 + "s" }}>
+              <circle cx={x} cy={y} r="4.2" fill="#ffd89a" fillOpacity=".28" />
+              <circle cx={x} cy={y} r="1.6" fill="#fff6e0" />
+            </g>
+          );
+        })}
+      </g>
+    );
+  };
+
   return (
-    <svg className={className} viewBox="0 0 200 140" aria-hidden="true">
-      <path d="M20 120 C 70 100, 130 70, 186 48" fill="none" stroke="#2b1a10" strokeWidth="3" strokeLinecap="round" />
-      {needles}
+    <svg className={"tn-tree tn-tree--" + side} viewBox="0 0 200 300" aria-hidden="true">
+      <defs>
+        <linearGradient id={id + "-leaf"} x1="0" x2="1">
+          <stop offset="0" stopColor="#0b1d15" />
+          <stop offset=".55" stopColor="#1d4233" />
+          <stop offset="1" stopColor="#3b6e55" />
+        </linearGradient>
+        <linearGradient id={id + "-shade"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset=".4" stopColor="#000" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity=".34" />
+        </linearGradient>
+        <linearGradient id={id + "-rim"} x1="0" x2="1">
+          <stop offset="0" stopColor="#a9864d" />
+          <stop offset=".5" stopColor="#fff3da" />
+          <stop offset="1" stopColor="#c8a56a" />
+        </linearGradient>
+        <radialGradient id={id + "-wine"} cx=".35" cy=".3" r=".75">
+          <stop offset="0" stopColor="#ff8796" />
+          <stop offset=".4" stopColor="#b52a4b" />
+          <stop offset="1" stopColor="#4d0613" />
+        </radialGradient>
+        <radialGradient id={id + "-gold"} cx=".35" cy=".3" r=".75">
+          <stop offset="0" stopColor="#fff3d4" />
+          <stop offset=".4" stopColor="#d8b06a" />
+          <stop offset="1" stopColor="#6e4c1c" />
+        </radialGradient>
+        <radialGradient id={id + "-halo"}>
+          <stop offset="0" stopColor="#fff1cc" stopOpacity=".9" />
+          <stop offset=".4" stopColor="#f2dca8" stopOpacity=".35" />
+          <stop offset="1" stopColor="#f2dca8" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={id + "-star"} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff7e2" />
+          <stop offset=".5" stopColor="#e6cf9f" />
+          <stop offset="1" stopColor="#a9864d" />
+        </linearGradient>
+        <linearGradient id={id + "-pot"} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#8a2153" />
+          <stop offset=".5" stopColor="#5a1229" />
+          <stop offset="1" stopColor="#2b0a16" />
+        </linearGradient>
+      </defs>
+
+      <g className="tn-tree-sway">
+        <rect x="93" y="246" width="14" height="16" fill="#3a2418" />
+        {tier(0)}
+        <g className="tn-tree-bend">
+          {tier(1)}
+          <g className="tn-tree-bend tn-tree-bend--top">
+            {tier(2)}
+            {tier(3)}
+            <circle className="tn-tree-halo" cx="100" cy="24" r="24" fill={url("halo")} />
+            <polygon className="tn-tree-star" points={STAR} fill={url("star")} stroke="#fff3da" strokeWidth=".6" />
+          </g>
+        </g>
+      </g>
+
+      <rect x="64" y="257" width="72" height="9" rx="2" fill={url("rim")} />
+      <path d="M68 266 L 132 266 L 125 298 L 75 298 Z" fill={url("pot")} />
+      <path d="M71 279 L 129 279" stroke="#e6cf9f" strokeOpacity=".7" strokeWidth="1.1" />
+      <path d="M100 293 C 95 289.5, 94 284.5, 97.2 284.1 C 98.6 283.9, 99.6 285, 100 285.8 C 100.4 285, 101.4 283.9, 102.8 284.1 C 106 284.5, 105 289.5, 100 293 Z" fill="#e6cf9f" />
     </svg>
   );
 }
@@ -83,6 +212,10 @@ function Sprig({ className }: { className: string }) {
 export default function HeroDecor() {
   return (
     <div className="tn-decor" aria-hidden="true">
+      <div className="tn-bokeh">
+        {Array.from({ length: 7 }, (_, index) => <i key={index} />)}
+      </div>
+
       <svg className="tn-silk" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="tn-silk-a" x1="0" y1="0" x2="1" y2="1">
@@ -100,9 +233,10 @@ export default function HeroDecor() {
             <stop offset="1" stopColor="#c8a56a" stopOpacity="0" />
           </linearGradient>
         </defs>
+        {/* Top-right satin: its gold edge runs below the header, between the menu and the button. */}
         <g className="tn-silk-drift tn-silk-drift--a">
-          <path d="M760 -40 C 900 120, 1040 60, 1240 210 L 1240 -40 Z" fill="url(#tn-silk-b)" />
-          <path d="M760 -40 C 900 120, 1040 60, 1240 210" fill="none" stroke="url(#tn-gold-edge)" strokeWidth="2" />
+          <path d="M880 -40 C 900 80, 960 200, 1080 230 S 1210 280, 1260 300 L 1260 -40 Z" fill="url(#tn-silk-b)" />
+          <path d="M880 -40 C 900 80, 960 200, 1080 230 S 1210 280, 1260 300" fill="none" stroke="url(#tn-gold-edge)" strokeWidth="2" />
         </g>
         <g className="tn-silk-drift tn-silk-drift--b">
           <path d="M-60 640 C 220 520, 430 760, 700 610 S 1080 430, 1260 520 L 1260 640 C 1080 560, 900 740, 700 720 S 230 650, -60 780 Z" fill="url(#tn-silk-a)" />
@@ -138,11 +272,8 @@ export default function HeroDecor() {
         <ellipse cx="115" cy="149" rx="6" ry="3.5" fill="#ffb3c2" fillOpacity=".4" />
       </svg>
 
-      <Sprig className="tn-sprig tn-sprig--right" />
-      <Sprig className="tn-sprig tn-sprig--left" />
-      <Ornament className="tn-ornament tn-ornament--right" color="red" />
-      <Ornament className="tn-ornament tn-ornament--left" color="red" />
       <Ornament className="tn-ornament tn-ornament--gold" color="gold" />
+      <Ornament className="tn-ornament tn-ornament--right" color="red" />
     </div>
   );
 }

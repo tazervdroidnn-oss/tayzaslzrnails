@@ -4,7 +4,8 @@ import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, CreditCar
 import studioContent from "@/data/studio-content.json";
 import TayzaIntro from "@/components/TayzaIntro";
 import TayzaGuide from "@/components/TayzaGuide";
-import HeroDecor, { SantaHat } from "@/components/HeroDecor";
+import HeroDecor, { ChristmasTree, SantaHat } from "@/components/HeroDecor";
+import Snowfall from "@/components/Snowfall";
 import type { StudioContent } from "@/lib/studio-content-schema";
 
 export const Route = createFileRoute("/")({
@@ -249,6 +250,8 @@ function TayzaHome() {
           gsap.to(".tn-card--1", { "--py": "-90px", ease: "none", scrollTrigger: heroScroll });
           gsap.to(".tn-card--2", { "--py": "-150px", ease: "none", scrollTrigger: heroScroll });
           gsap.to(".tn-card--3", { "--py": "-50px", ease: "none", scrollTrigger: heroScroll });
+          // The Christmas trees sink a little slower than the page, adding depth to the corners.
+          gsap.to(".tn-tree", { yPercent: 14, ease: "none", scrollTrigger: heroScroll });
           // Statement copy lights up word by word as it crosses the screen.
           gsap.fromTo(".tn-about-lead .tn-lw", { opacity: 0.22 }, {
             opacity: 1, stagger: 0.08, ease: "none",
@@ -286,7 +289,8 @@ function TayzaHome() {
     };
   }, [bookingOpen, menuOpen]);
 
-  // Subtle 3D parallax on the opening scene, only for mouse/trackpad users.
+  // Subtle 3D parallax on the opening scene, only for mouse/trackpad users: the whole scene
+  // tilts a little and each photo shifts by its own depth (--mx/--my feed the CSS).
   function tilt(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType !== "mouse") return;
     const scene = tiltRef.current;
@@ -294,13 +298,14 @@ function TayzaHome() {
     const rect = scene.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width - 0.5;
     const y = (event.clientY - rect.top) / rect.height - 0.5;
-    scene.style.setProperty("--ry", (x * 8).toFixed(2) + "deg");
-    scene.style.setProperty("--rx", (y * -6).toFixed(2) + "deg");
+    scene.style.setProperty("--ry", (x * 6).toFixed(2) + "deg");
+    scene.style.setProperty("--rx", (y * -4).toFixed(2) + "deg");
+    scene.style.setProperty("--mx", x.toFixed(3));
+    scene.style.setProperty("--my", y.toFixed(3));
   }
 
   function resetTilt() {
-    tiltRef.current?.style.removeProperty("--ry");
-    tiltRef.current?.style.removeProperty("--rx");
+    ["--ry", "--rx", "--mx", "--my"].forEach((name) => tiltRef.current?.style.removeProperty(name));
   }
 
   function updateReel() {
@@ -504,11 +509,10 @@ function TayzaHome() {
 
       <main id="conteudo">
         <section className="tn-hero" id="inicio" aria-label={content.brand}>
-          <div className="tn-snow" aria-hidden="true">
-            {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
-          </div>
-
           <HeroDecor />
+          <Snowfall />
+          <ChristmasTree side="left" />
+          <ChristmasTree side="right" />
 
           <p className="tn-season tn-goldline" data-hero style={{ ["--i" as string]: 0 }}>
             <Star className="tn-season-star" /> Agenda de Natal aberta
@@ -525,14 +529,16 @@ function TayzaHome() {
                 </span>
                 {content.hero.images.slice(0, 3).map((src, index) => (
                   <figure className={"tn-card tn-card--" + (index + 1)} key={src + index}>
-                    <div className="tn-card-inner">
-                      <img src={src} alt={portfolioByImage.get(src)?.alt ?? (index === 0 ? "Trabalho da " + content.brand : "")} loading="eager" decoding="async" />
-                      {portfolioByImage.get(src) && (
-                        <figcaption>
-                          <small>{portfolioByImage.get(src)!.kind === "unhas" ? "Unhas" : "Cílios"}</small>
-                          {portfolioByImage.get(src)!.name}
-                        </figcaption>
-                      )}
+                    <div className="tn-card-depth">
+                      <div className="tn-card-inner">
+                        <img src={src} alt={portfolioByImage.get(src)?.alt ?? (index === 0 ? "Trabalho da " + content.brand : "")} loading="eager" fetchPriority={index === 1 ? "high" : "auto"} decoding="async" />
+                        {portfolioByImage.get(src) && (
+                          <figcaption>
+                            <small>{portfolioByImage.get(src)!.kind === "unhas" ? "Unhas" : "Cílios"}</small>
+                            {portfolioByImage.get(src)!.name}
+                          </figcaption>
+                        )}
+                      </div>
                     </div>
                   </figure>
                 ))}
@@ -577,6 +583,12 @@ function TayzaHome() {
               {lowestPrice && <li><Layers size={18} strokeWidth={1.5} aria-hidden="true" /><div><span>A partir de</span>{lowestPrice}</div></li>}
               <li><CreditCard size={18} strokeWidth={1.5} aria-hidden="true" /><div><span>Pagamento</span>{paymentLabels.join(", ")}</div></li>
             </ul>
+          </div>
+
+          {/* Faixas de cinema da abertura: abrem para revelar o site (somem para quem já viu). */}
+          <div className="tn-letterbox" aria-hidden="true">
+            <span className="tn-letterbox-bar tn-letterbox-bar--top"><em><Star /> Edição de Natal <Star /></em></span>
+            <span className="tn-letterbox-bar tn-letterbox-bar--bottom"><i /></span>
           </div>
         </section>
 
@@ -767,12 +779,11 @@ function TayzaHome() {
                 <h3>Próximos dias</h3>
                 <small>Toque para sugerir a data</small>
               </div>
-              <div className="tn-dates-row" role="list">
+              <div className="tn-dates-row">
                 {days.map((day) => (
                   <button
                     key={day.iso}
                     type="button"
-                    role="listitem"
                     disabled={day.off}
                     className={date === day.iso ? "is-on" : ""}
                     onClick={() => pickDay(day.iso)}
@@ -917,7 +928,7 @@ function TayzaHome() {
         </aside>
       ) : (
         !bookingOpen && !cookieOpen && (
-          <button type="button" className="tn-wa" aria-label="Conversar no WhatsApp" onClick={() => openWhatsApp("Olá, Tayza! Gostaria de saber mais sobre os horários.")}>
+          <button type="button" className={"tn-wa" + (scrolled ? "" : " is-top")} aria-label="Conversar no WhatsApp" onClick={() => openWhatsApp("Olá, Tayza! Gostaria de saber mais sobre os horários.")}>
             <WhatsAppIcon />
           </button>
         )
