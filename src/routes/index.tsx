@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight, CreditCard, Instagram, Layers, MapPin, Menu, MessageCircle, Plus, Tag, Wallet, X } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, CalendarDays, Check, ChevronLeft, ChevronRight, Eye, Gem, Instagram, MapPin, Menu, MessageCircle, Plus, Sparkles, Wallet, X } from "lucide-react";
 import studioContent from "@/data/studio-content.json";
 import TayzaIntro from "@/components/TayzaIntro";
 import TayzaGuide from "@/components/TayzaGuide";
-import HeroDecor, { ChristmasTree, SantaHat } from "@/components/HeroDecor";
+import HeroDecor, { SantaHat } from "@/components/HeroDecor";
 import Snowfall from "@/components/Snowfall";
 import type { StudioContent } from "@/lib/studio-content-schema";
 
@@ -65,7 +65,23 @@ const paymentLabels = [
   content.payments.cash && "Dinheiro",
 ].filter(Boolean) as string[];
 
+const heroServices = [
+  { title: "Alongamentos", text: "Resistência e naturalidade", Icon: Gem, category: "unhas" },
+  { title: "Cílios", text: "Realce do seu olhar", Icon: Eye, category: "cilios" },
+  { title: "Sobrancelhas", text: "Design e harmonia", Icon: Sparkles, category: "sobrancelhas" },
+  { title: "Agenda online", text: "Escolha o melhor horário", Icon: CalendarCheck, category: "" },
+];
+
+// Fotos reais do studio para "O que fazemos" (a tabela de valores usa outras, vindas do painel).
+const serviceOrder = ["unhas", "cilios", "sobrancelhas"];
+const servicePhotos: Record<string, string> = {
+  unhas: "/alongamento1.jpeg",
+  cilios: "/ig-cilios-natal.jpg",
+  sobrancelhas: "/sobrancelha-design.jpg",
+};
+
 const navigation = [
+  { id: "sobre", label: "Serviços" },
   { id: "vitrine", label: "Valores" },
   { id: "portfolio", label: "Portfólio" },
   { id: "agenda", label: "Agenda" },
@@ -73,7 +89,7 @@ const navigation = [
   { id: "perfil", label: "A Tayza" },
 ];
 
-const navLabels: Record<string, string> = { inicio: "Início", sobre: "O studio", vitrine: "Valores", portfolio: "Portfólio", agenda: "Agenda", dicas: "Dicas", perfil: "A Tayza" };
+const navLabels: Record<string, string> = { inicio: "Início", sobre: "Serviços", vitrine: "Valores", portfolio: "Portfólio", agenda: "Agenda", dicas: "Dicas", perfil: "A Tayza" };
 
 const weekdayShort = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const monthShort = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -150,10 +166,10 @@ function TayzaHome() {
   const [minDate, setMinDate] = useState("");
   const [days, setDays] = useState<Day[]>([]);
   const [reelProgress, setReelProgress] = useState(0);
-  const tiltRef = useRef<HTMLDivElement>(null);
   const clockRef = useRef<HTMLDivElement>(null);
   const reelRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const gsapRef = useRef<typeof import("gsap").gsap | null>(null);
   const drag = useRef({ active: false, x: 0, left: 0, moved: false });
   const travelRef = useRef<(() => void) | null>(null);
   const [travel, setTravel] = useState<{ label: string; direction: "up" | "down"; duration: number } | null>(null);
@@ -243,23 +259,22 @@ function TayzaHome() {
       .then(([{ gsap }, { ScrollTrigger }]) => {
         if (cancelled) return;
         gsap.registerPlugin(ScrollTrigger);
+        gsapRef.current = gsap;
         const ctx = gsap.context(() => {
+          // Topo: a foto desce mais devagar que o texto ao rolar, dando profundidade.
           const heroScroll = { trigger: ".tn-hero", start: "top top", end: "bottom top", scrub: 0.6 };
-          gsap.to(".tn-stage", { yPercent: 16, scale: 0.92, opacity: 0.25, ease: "none", scrollTrigger: heroScroll });
-          // Cards drift at different speeds (a CSS variable, so the 3D pose set in CSS is never touched).
-          gsap.to(".tn-card--1", { "--py": "-90px", ease: "none", scrollTrigger: heroScroll });
-          gsap.to(".tn-card--2", { "--py": "-150px", ease: "none", scrollTrigger: heroScroll });
-          gsap.to(".tn-card--3", { "--py": "-50px", ease: "none", scrollTrigger: heroScroll });
-          // The Christmas trees sink a little slower than the page, adding depth to the corners.
-          gsap.to(".tn-tree", { yPercent: 14, ease: "none", scrollTrigger: heroScroll });
-          // Statement copy lights up word by word as it crosses the screen.
-          gsap.fromTo(".tn-about-lead .tn-lw", { opacity: 0.22 }, {
-            opacity: 1, stagger: 0.08, ease: "none",
-            scrollTrigger: { trigger: ".tn-about-lead", start: "top 85%", end: "bottom 45%", scrub: true },
+          gsap.to(".tn-hero-photo", { yPercent: 12, ease: "none", scrollTrigger: heroScroll });
+          gsap.to(".tn-hero-grid", { y: -70, opacity: 0.1, ease: "none", scrollTrigger: heroScroll });
+          // O que fazemos: os arcos se abrem de baixo para cima, um depois do outro (uma vez).
+          const services = { trigger: ".tn-services-grid", start: "top 82%", once: true };
+          gsap.fromTo(".tn-service-photo", { clipPath: "inset(100% 0% 0% 0%)" }, {
+            clipPath: "inset(0% 0% 0% 0%)", duration: 1.3, ease: "power3.inOut", stagger: 0.15, clearProps: "clipPath", scrollTrigger: services,
           });
-          gsap.fromTo(".tn-menu-cover img", { yPercent: -6, scale: 1.12 }, {
-            yPercent: 6, scale: 1.12, ease: "none",
-            scrollTrigger: { trigger: ".tn-menu", start: "top bottom", end: "bottom top", scrub: true },
+          gsap.fromTo(".tn-service-photo img", { scale: 1.22 }, {
+            scale: 1, duration: 1.8, ease: "power3.out", stagger: 0.15, clearProps: "transform", scrollTrigger: services,
+          });
+          gsap.fromTo(".tn-service-num, .tn-service-body", { y: 22, opacity: 0 }, {
+            y: 0, opacity: 1, duration: 0.9, ease: "power3.out", stagger: 0.08, delay: 0.45, clearProps: "transform,opacity", scrollTrigger: services,
           });
           gsap.fromTo(".tn-profile-ring", { rotate: -40 }, {
             rotate: 140, ease: "none",
@@ -277,6 +292,19 @@ function TayzaHome() {
     return () => { cancelled = true; revert(); };
   }, []);
 
+  // Troca de aba na tabela de valores: a capa abre de baixo para cima e as linhas entram em cascata.
+  // Só roda depois de o GSAP carregar (na primeira pintura tudo já aparece pronto).
+  useEffect(() => {
+    const gsap = gsapRef.current;
+    if (!gsap) return;
+    const tl = gsap.timeline();
+    tl.fromTo(".tn-menu-cover", { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.9, ease: "power3.inOut", clearProps: "clipPath" })
+      .fromTo(".tn-menu-cover img", { scale: 1.18 }, { scale: 1.02, duration: 1.4, ease: "power3.out" }, 0)
+      .fromTo(".tn-menu-cover figcaption > *", { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: "power3.out", stagger: 0.08, clearProps: "transform,opacity" }, 0.4)
+      .fromTo(".tn-menu-list li", { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: "power3.out", stagger: 0.04, clearProps: "transform,opacity" }, 0.1);
+    return () => { tl.progress(1).kill(); };
+  }, [activeCategory]);
+
   useEffect(() => {
     if (!bookingOpen && !menuOpen) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setBookingOpen(false); setMenuOpen(false); } };
@@ -288,25 +316,6 @@ function TayzaHome() {
       window.removeEventListener("keydown", onKey);
     };
   }, [bookingOpen, menuOpen]);
-
-  // Subtle 3D parallax on the opening scene, only for mouse/trackpad users: the whole scene
-  // tilts a little and each photo shifts by its own depth (--mx/--my feed the CSS).
-  function tilt(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== "mouse") return;
-    const scene = tiltRef.current;
-    if (!scene) return;
-    const rect = scene.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width - 0.5;
-    const y = (event.clientY - rect.top) / rect.height - 0.5;
-    scene.style.setProperty("--ry", (x * 6).toFixed(2) + "deg");
-    scene.style.setProperty("--rx", (y * -4).toFixed(2) + "deg");
-    scene.style.setProperty("--mx", x.toFixed(3));
-    scene.style.setProperty("--my", y.toFixed(3));
-  }
-
-  function resetTilt() {
-    ["--ry", "--rx", "--mx", "--my"].forEach((name) => tiltRef.current?.style.removeProperty(name));
-  }
 
   function updateReel() {
     const reel = reelRef.current;
@@ -508,80 +517,65 @@ function TayzaHome() {
       )}
 
       <main id="conteudo">
-        <section className="tn-hero" id="inicio" aria-label={content.brand}>
+        <section className="tn-hero" id="inicio" aria-labelledby="tn-hero-title">
           <HeroDecor />
           <Snowfall />
-          <ChristmasTree side="left" />
-          <ChristmasTree side="right" />
 
-          <p className="tn-season tn-goldline" data-hero style={{ ["--i" as string]: 0 }}>
-            <Star className="tn-season-star" /> Agenda de Natal aberta
-            <SantaHat className="tn-season-hat" />
-          </p>
+          {/* Arte de Natal: unhas vinho e dourado com floco de neve, ao lado da árvore. */}
+          <figure className="tn-hero-photo" data-enter>
+            <img src="/hero-natal-unhas.webp" alt="Unhas vinho com uma unha dourada e outra nude com floco de neve, ao lado da árvore de Natal" width={1784} height={1172} fetchPriority="high" decoding="async" />
+          </figure>
 
-          <div className="tn-stage" onPointerMove={tilt} onPointerLeave={resetTilt}>
-            <div className="tn-cam">
-              <div className="tn-tilt" ref={tiltRef}>
-                <span className="tn-rays" aria-hidden="true" />
-                <span className="tn-flare" aria-hidden="true" />
-                <span className="tn-sparks" aria-hidden="true">
-                  {Array.from({ length: 14 }, (_, index) => <i key={index} style={{ ["--a" as string]: index * (360 / 14) + "deg", ["--r" as string]: 110 + (index % 3) * 46 + "px", ["--s" as string]: index % 2 ? "3px" : "5px" }} />)}
-                </span>
-                {content.hero.images.slice(0, 3).map((src, index) => (
-                  <figure className={"tn-card tn-card--" + (index + 1)} key={src + index}>
-                    <div className="tn-card-depth">
-                      <div className="tn-card-inner">
-                        <img src={src} alt={portfolioByImage.get(src)?.alt ?? (index === 0 ? "Trabalho da " + content.brand : "")} loading="eager" fetchPriority={index === 1 ? "high" : "auto"} decoding="async" />
-                        {portfolioByImage.get(src) && (
-                          <figcaption>
-                            <small>{portfolioByImage.get(src)!.kind === "unhas" ? "Unhas" : "Cílios"}</small>
-                            {portfolioByImage.get(src)!.name}
-                          </figcaption>
-                        )}
-                      </div>
-                    </div>
-                  </figure>
-                ))}
-                <h1 className="tn-mark" aria-label={content.brand}>
-                  <span className="tn-mark-glow" aria-hidden="true">{brandFirst}</span>
-                  <span className="tn-mark-word" aria-hidden="true">
-                    {Array.from(brandFirst).map((letter, index) => (
-                      <span key={index} style={{ ["--l" as string]: index }}>{letter}</span>
-                    ))}
+          <div className="tn-wrap tn-hero-grid">
+            <div className="tn-hero-copy">
+              <p className="tn-hero-eyebrow" data-enter style={{ ["--i" as string]: 0 }}>
+                <i aria-hidden="true" /><Star className="tn-season-star" /> Especial de Natal <i aria-hidden="true" />
+              </p>
+              <h1 id="tn-hero-title" className="tn-hero-title">
+                <span className="tn-hero-line" data-enter style={{ ["--i" as string]: 1 }}>Unhas impecáveis</span>
+                <span className="tn-hero-line" data-enter style={{ ["--i" as string]: 2 }}>
+                  para o seu{" "}
+                  <span className="tn-hero-script">
+                    Natal
+                    <SantaHat className="tn-hero-hat" />
+                    <svg className="tn-hero-swash" viewBox="0 0 300 30" aria-hidden="true">
+                      <path d="M6 22 C 80 6, 190 4, 294 14" pathLength="100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                    </svg>
                   </span>
-                  <svg className="tn-flourish" viewBox="0 0 400 40" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="tn-flourish-gold" x1="0" x2="1">
-                        <stop offset="0" stopColor="#c8a56a" stopOpacity="0" />
-                        <stop offset=".3" stopColor="#e6cf9f" />
-                        <stop offset=".5" stopColor="#fff3da" />
-                        <stop offset=".7" stopColor="#e6cf9f" />
-                        <stop offset="1" stopColor="#c8a56a" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path className="tn-flourish-line" d="M20 20 C 90 30, 150 28, 186 21 M214 21 C 250 28, 310 30, 380 20" pathLength="100" fill="none" stroke="url(#tn-flourish-gold)" strokeWidth="1.4" strokeLinecap="round" />
-                    <path className="tn-flourish-heart" d="M200 30 C 191 24, 189 15, 195.5 14.2 C 198.4 13.9, 199.6 16, 200 17.4 C 200.4 16, 201.6 13.9, 204.5 14.2 C 211 15, 209 24, 200 30 Z" fill="#e6cf9f" />
-                  </svg>
-                  <span className="tn-mark-sub" aria-hidden="true"><i />{brandSecond}<i /></span>
-                </h1>
-                <p className="tn-mark-tag">{content.hero.eyebrow}</p>
+                </span>
+              </h1>
+              <p className="tn-hero-lead" data-enter style={{ ["--i" as string]: 3 }}>
+                Alongamento em gel, cílios e sobrancelhas com hora marcada. A agenda de dezembro já está aberta para as festas.
+              </p>
+              <div className="tn-hero-actions" data-enter style={{ ["--i" as string]: 4 }}>
+                <button type="button" className="tn-btn tn-btn--gold" onClick={() => setBookingOpen(true)}>
+                  <CalendarDays size={17} aria-hidden="true" /> Agendar horário <ArrowUpRight size={16} aria-hidden="true" />
+                </button>
+                <button type="button" className="tn-btn tn-btn--line" onClick={() => openWhatsApp("Olá, Tayza! Quero garantir meu horário de Natal.")}>
+                  <WhatsAppIcon size={18} /> Falar no WhatsApp
+                </button>
               </div>
+              <p className="tn-hero-note" data-enter style={{ ["--i" as string]: 5 }}>
+                Seg a Sáb, 08h às 17h30{lowestPrice && <> · a partir de {lowestPrice}</>}
+              </p>
             </div>
           </div>
 
-          <div className="tn-hero-foot" data-hero style={{ ["--i" as string]: 1 }}>
-            <div className="tn-hero-actions">
-              <button type="button" className="tn-btn tn-btn--gold" onClick={() => setBookingOpen(true)}>
-                <CalendarDays size={17} aria-hidden="true" /> Agendar horário <ArrowUpRight size={16} aria-hidden="true" />
-              </button>
-              <a href="#vitrine" className="tn-btn tn-btn--line tn-goldline" onClick={(event) => { event.preventDefault(); goTo("vitrine"); }}>
-                <Tag size={16} aria-hidden="true" /> Ver valores
-              </a>
-            </div>
-            <ul className="tn-hero-facts">
-              <li><CalendarDays size={18} strokeWidth={1.5} aria-hidden="true" /><div><span>Seg a Sáb</span>08h às 17h30</div></li>
-              {lowestPrice && <li><Layers size={18} strokeWidth={1.5} aria-hidden="true" /><div><span>A partir de</span>{lowestPrice}</div></li>}
-              <li><CreditCard size={18} strokeWidth={1.5} aria-hidden="true" /><div><span>Pagamento</span>{paymentLabels.join(", ")}</div></li>
+          <div className="tn-hero-band">
+            <svg className="tn-hero-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 64 C 240 6, 520 18, 760 52 C 1010 88, 1240 86, 1440 30 L1440 120 L0 120 Z" />
+              <path className="tn-hero-wave-gold" d="M0 64 C 240 6, 520 18, 760 52 C 1010 88, 1240 86, 1440 30" pathLength="100" fill="none" />
+            </svg>
+            <ul className="tn-wrap tn-hero-services">
+              {heroServices.map((service, index) => (
+                <li key={service.title} data-enter style={{ ["--i" as string]: 6 + index }}>
+                  <button type="button" onClick={() => service.category ? (setActiveCategory(service.category), goTo("vitrine")) : setBookingOpen(true)}>
+                    <service.Icon size={30} strokeWidth={1.3} aria-hidden="true" />
+                    <strong>{service.title}</strong>
+                    <span>{service.text}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -592,25 +586,51 @@ function TayzaHome() {
           </div>
         </section>
 
-        <section className="tn-about" id="sobre" aria-labelledby="tn-about-title">
-          <div className="tn-wrap tn-about-inner" data-reveal>
-            <p className="tn-eyebrow">O studio</p>
-            <h2 id="tn-about-title" className="tn-title tn-title--light tn-about-title">
-              <Words text={content.hero.title} /> <em><Words text={content.hero.emphasis} /></em>
-            </h2>
-            <p className="tn-about-lead">
-              {content.hero.intro.split(/\s+/).map((word, index) => <Fragment key={index}>{index > 0 && " "}<span className="tn-lw">{word}</span></Fragment>)}
-            </p>
+        <section className="tn-services" id="sobre" aria-labelledby="tn-services-title">
+          <div className="tn-wrap">
+            <div className="tn-services-head" data-reveal>
+              <div>
+                <p className="tn-eyebrow">O que fazemos</p>
+                <h2 id="tn-services-title" className="tn-title tn-title--light">
+                  <Words text={content.hero.title} /> <em><Words text={content.hero.emphasis} /></em>
+                </h2>
+              </div>
+              <p className="tn-services-lead">{content.hero.intro}</p>
+            </div>
+            <ul className="tn-services-grid">
+              {serviceOrder.map((id, index) => {
+                const entry = content.menu.find((item) => item.id === id);
+                if (!entry) return null;
+                const from = categoryFrom(entry);
+                return (
+                  <li key={id} className="tn-service" style={{ ["--i" as string]: index }}>
+                    <button type="button" onClick={() => { setActiveCategory(id); goTo("vitrine"); }} aria-label={"Ver valores de " + entry.title.toLowerCase()}>
+                      <span className="tn-service-photo">
+                        <img src={servicePhotos[id]} alt="" loading="lazy" decoding="async" />
+                      </span>
+                      <span className="tn-service-num" aria-hidden="true">0{index + 1}</span>
+                      <span className="tn-service-body">
+                        <strong>{entry.title}</strong>
+                        <span>{entry.subtitle}</span>
+                        <em>{entry.items.length} opções{from && " · a partir de " + from}<ArrowUpRight size={16} aria-hidden="true" /></em>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
 
         <Seam tone="light" />
         <section className="tn-vitrine" id="vitrine" aria-labelledby="tn-vitrine-title">
           <div className="tn-wrap">
-            <div className="tn-head" data-reveal>
-              <p className="tn-eyebrow tn-eyebrow--dark">Vitrine</p>
-              <h2 id="tn-vitrine-title" className="tn-title"><Words text="Tabela de" /> <em><Words text="valores" /></em></h2>
-              <p className="tn-head-note">Toque nos serviços para montar seu atendimento e enviar tudo de uma vez pelo WhatsApp.</p>
+            <div className="tn-head tn-head--split tn-vitrine-head" data-reveal>
+              <div>
+                <p className="tn-eyebrow tn-eyebrow--dark">Valores</p>
+                <h2 id="tn-vitrine-title" className="tn-title"><Words text="Tabela de" /> <em><Words text="valores" /></em></h2>
+              </div>
+              <p className="tn-head-note">Marque os serviços que você quer. O total aparece embaixo e segue para o WhatsApp em uma mensagem só.</p>
             </div>
 
             <div className="tn-tabs" role="tablist" aria-label="Categorias" ref={tabsRef}>
@@ -625,7 +645,7 @@ function TayzaHome() {
                   className={entry.id === category.id ? "is-active" : ""}
                   onClick={() => changeCategory(entry.id)}
                 >
-                  {entry.title}<small>{entry.items.length}</small>
+                  <span>{entry.title}</span><small>{String(entry.items.length).padStart(2, "0")}</small>
                 </button>
               ))}
             </div>
@@ -648,7 +668,7 @@ function TayzaHome() {
                       <button type="button" className={"tn-row" + (isOn ? " is-on" : "")} aria-pressed={isOn} onClick={() => toggle(key)}>
                         <span className="tn-row-name">
                           {item.name}
-                          {item.note && <small>{item.note}</small>}
+                          {item.note && <small><Star /> {item.note}</small>}
                           {item.description && <em className="tn-row-desc">{item.description}</em>}
                         </span>
                         <span className="tn-row-dots" aria-hidden="true" />
